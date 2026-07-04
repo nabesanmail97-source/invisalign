@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>インビザライン 装着スケジュール</title>
+<style>
+  :root {
+    --bg: #F5F4F1;
+    --card: #FFFFFF;
+    --border: #E0DDD8;
+    --border-strong: #C8C4BE;
+    --text: #1A1917;
+    --text-muted: #6B6860;
+    --text-hint: #A09D98;
+    --upper: #1B4F8A;
+    --upper-light: #E8EFF7;
+    --lower: #7B3F00;
+    --lower-light: #F5EDE6;
+    --success: #1A6B3C;
+    --radius: 10px;
+    --shadow: 0 1px 4px rgba(0,0,0,0.08), 0 4px 20px rgba(0,0,0,0.05);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Hiragino Sans", "Yu Gothic UI", sans-serif;
+    background: var(--bg); color: var(--text);
+    min-height: 100vh; padding: 32px 20px 60px;
+  }
+  .header { text-align: center; margin-bottom: 28px; }
+  .header h1 { font-size: 1.4rem; font-weight: 600; letter-spacing: 0.03em; }
+  .header p { font-size: 0.78rem; color: var(--text-muted); margin-top: 5px; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow);
+    padding: 24px; max-width: 800px; margin: 0 auto 20px;
+  }
+  .card-title {
+    font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--text-muted);
+    margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+
+  .mode-toggle {
+    display: flex; border: 1px solid var(--border-strong);
+    border-radius: 8px; overflow: hidden; margin-bottom: 24px; max-width: 420px;
+  }
+  .mode-btn {
+    flex: 1; padding: 9px 12px; font-size: 13px; font-weight: 500;
+    cursor: pointer; border: none; background: var(--card);
+    color: var(--text-muted); font-family: inherit; transition: all 0.15s;
+  }
+  .mode-btn.active { background: var(--text); color: #fff; }
+  .mode-btn:first-child { border-right: 1px solid var(--border-strong); }
+
+  .patient-row {
+    display: flex; gap: 12px; align-items: center; margin-bottom: 22px;
+  }
+  .patient-row label { font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+  .patient-row input {
+    flex: 1; max-width: 280px; padding: 8px 12px; font-size: 14px;
+    border: 1px solid var(--border-strong); border-radius: 7px;
+    background: var(--card); color: var(--text); font-family: inherit; outline: none;
+  }
+
+  .section-label {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.05em;
+    padding: 4px 12px; border-radius: 5px; display: inline-block; margin-bottom: 14px;
+  }
+  .label-upper { background: var(--upper-light); color: var(--upper); }
+  .label-lower { background: var(--lower-light); color: var(--lower); }
+  .label-shared { background: #EFEFEF; color: var(--text-muted); }
+
+  .fields-row {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 20px;
+  }
+  .fields-row.two-col { grid-template-columns: repeat(2, 1fr); }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+  .field input {
+    padding: 9px 11px; font-size: 14px;
+    border: 1px solid var(--border-strong); border-radius: 7px;
+    background: var(--card); color: var(--text); font-family: inherit; outline: none;
+    transition: border-color 0.15s;
+  }
+  .field input:focus { border-color: var(--upper); }
+  .field-hint { font-size: 10px; color: var(--text-hint); }
+
+  .divider { border: none; border-top: 1px dashed var(--border); margin: 20px 0; }
+
+  .btn-row { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 10px 22px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    cursor: pointer; border: none; font-family: inherit; transition: all 0.15s;
+  }
+  .btn-primary { background: var(--text); color: #fff; }
+  .btn-primary:hover { background: #333; }
+  .btn-secondary { background: var(--card); color: var(--text); border: 1.5px solid var(--border-strong); }
+  .btn-secondary:hover { background: var(--bg); }
+  .btn:active { transform: scale(0.98); }
+
+  #status { margin-top: 10px; font-size: 12px; min-height: 18px; }
+  #status.ok { color: var(--success); }
+  #status.err { color: #C0392B; }
+
+  /* 出力 */
+  #schedule-output { display: none; max-width: 800px; margin: 0 auto 20px; }
+
+  .out-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 16px; flex-wrap: wrap; gap: 6px;
+    border-bottom: 2px solid var(--upper); padding-bottom: 10px;
+  }
+  .out-title { font-size: 1.15rem; font-weight: 700; color: var(--text); }
+  .out-meta { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+
+  .tables-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .tables-wrap.single { grid-template-columns: 1fr; max-width: 640px; margin: 0 auto; }
+
+  .jaw-label {
+    font-size: 14px; font-weight: 700; letter-spacing: 0.03em;
+    padding: 10px 16px; border-radius: 0; display: block;
+  }
+  .jaw-label.upper { background: var(--upper); color: #fff; }
+  .jaw-label.lower { background: var(--lower); color: #fff; }
+  .jaw-label.both  { background: var(--upper); color: #fff; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    padding: 11px 16px; text-align: center; font-size: 13px;
+    font-weight: 600; background: #E8EFF7; color: var(--upper);
+    border: 1px solid #C8D8EC;
+  }
+  td { padding: 11px 16px; text-align: center; border: 1px solid var(--border); font-size: 13px; }
+  tr:nth-child(even) td { background: #F0F5FB; }
+  tr:nth-child(odd) td { background: #FFFFFF; }
+  tr.highlight td { font-weight: 700; background: #FFFBCC; }
+
+  .print-credit {
+    display: none; margin-top: 10px;
+    font-size: 10px; color: var(--text-hint); text-align: right;
+  }
+  .footer { text-align: center; font-size: 11px; color: var(--text-hint); margin-top: 28px; }
+
+  @media print {
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: #fff; padding: 8mm; }
+    .no-print { display: none !important; }
+    #schedule-output { display: block !important; }
+    .card { box-shadow: none; border: none; padding: 0; max-width: 100%; }
+    .print-credit { display: block; }
+    table { font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header no-print">
+  <h1>インビザライン 装着スケジュール</h1>
+  <p>初診時（上下共通）・途中経過（上下ズレ）の両方に対応</p>
+</div>
+
+<div class="card no-print">
+  <div class="card-title">入力</div>
+
+  <div class="mode-toggle">
+    <button class="mode-btn active" id="btn-sync" onclick="setMode('sync')">上下同時スタート</button>
+    <button class="mode-btn" id="btn-async" onclick="setMode('async')">上下ズレあり（途中経過）</button>
+  </div>
+
+  <div class="patient-row">
+    <label>患者名（任意）</label>
+    <input type="text" id="patient-name" placeholder="例: 田中 花子">
+  </div>
+
+  <!-- ===== 上下同時モード ===== -->
+  <div id="section-sync">
+    <span class="section-label label-upper">上顎・下顎（共通）</span>
+    <div class="fields-row two-col">
+      <div class="field">
+        <label>1番の装着開始日</label>
+        <input type="date" id="sync-start">
+        <span class="field-hint">1枚目をいれる日</span>
+      </div>
+      <div class="field">
+        <label>最終ステージ番号</label>
+        <input type="number" id="sync-total" value="30" min="1">
+      </div>
+    </div>
+    <hr class="divider">
+    <span class="section-label label-shared">共通設定</span>
+    <div class="fields-row two-col">
+      <div class="field">
+        <label>1枚あたりの装着日数</label>
+        <input type="number" id="sync-days" value="10" min="1">
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 上下ズレありモード ===== -->
+  <div id="section-async" style="display:none;">
+    <span class="section-label label-upper">上顎</span>
+    <div class="fields-row two-col">
+      <div class="field">
+        <label>現在のステージ番号</label>
+        <input type="number" id="async-upper-current" value="22" min="1">
+        <span class="field-hint">いま装着中</span>
+      </div>
+      <div class="field">
+        <label>次の交換日</label>
+        <input type="date" id="async-upper-date">
+        <span class="field-hint">次のステージ開始日</span>
+      </div>
+    </div>
+    <hr class="divider">
+    <span class="section-label label-lower">下顎</span>
+    <div class="fields-row two-col">
+      <div class="field">
+        <label>現在のステージ番号</label>
+        <input type="number" id="async-lower-current" value="19" min="1">
+        <span class="field-hint">いま装着中</span>
+      </div>
+      <div class="field">
+        <label>次の交換日</label>
+        <input type="date" id="async-lower-date">
+        <span class="field-hint">次のステージ開始日</span>
+      </div>
+    </div>
+    <hr class="divider">
+    <span class="section-label label-shared">共通設定</span>
+    <div class="fields-row two-col">
+      <div class="field">
+        <label>最終ステージ番号（上下共通）</label>
+        <input type="number" id="async-total" value="30" min="1">
+      </div>
+      <div class="field">
+        <label>1枚あたりの装着日数</label>
+        <input type="number" id="async-days" value="10" min="1">
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" onclick="generate()">スケジュール表示</button>
+    <button class="btn btn-secondary" onclick="window.print()">🖨 印刷</button>
+  </div>
+  <div id="status"></div>
+</div>
+
+<!-- 出力 -->
+<div class="card" id="schedule-output">
+  <div class="out-header">
+    <div class="out-title" id="out-title"></div>
+    <div class="out-meta" id="out-meta"></div>
+  </div>
+  <div class="tables-wrap" id="tables-wrap"></div>
+  <div class="print-credit">医療法人　穂徹会　　デンティストワタナベ</div>
+</div>
+
+<div class="footer no-print">医療法人　穂徹会　　デンティストワタナベ</div>
+
+<script>
+let mode = 'sync';
+
+const today = new Date();
+function toISO(d) { return d.toISOString().split('T')[0]; }
+const dat = new Date(today); dat.setDate(today.getDate() + 2);
+
+document.getElementById('sync-start').value = toISO(today);
+document.getElementById('async-upper-date').value = toISO(dat);
+document.getElementById('async-lower-date').value = toISO(today);
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('btn-sync').classList.toggle('active', m === 'sync');
+  document.getElementById('btn-async').classList.toggle('active', m === 'async');
+  document.getElementById('section-sync').style.display  = m === 'sync'  ? '' : 'none';
+  document.getElementById('section-async').style.display = m === 'async' ? '' : 'none';
+  document.getElementById('schedule-output').style.display = 'none';
+  document.getElementById('status').textContent = '';
+  document.getElementById('status').className = '';
+}
+
+function addDays(dateStr, n) {
+  const d = new Date(dateStr); d.setDate(d.getDate() + n);
+  return d.toISOString().split('T')[0];
+}
+function fmt(dateStr) {
+  const [y,m,d] = dateStr.split('-');
+  return y + '/' + m + '/' + d;
+}
+function buildRows(startStage, startDate, total, days) {
+  const rows = [];
+  for (let s = startStage; s <= total; s++) {
+    rows.push({ stage: s, date: addDays(startDate, (s - startStage) * days) });
+  }
+  return rows;
+}
+const PAGE_ROWS = 20;
+
+function makeTable(rows, highlightFirst) {
+  let html = '';
+  for (let p = 0; p < rows.length; p += PAGE_ROWS) {
+    const chunk = rows.slice(p, p + PAGE_ROWS);
+    const isFirst = p === 0;
+    const pb = !isFirst ? ' style="page-break-before: always;"' : '';
+    html += `<table${pb}><thead><tr><th>ステージ</th><th>交換日</th></tr></thead><tbody>`;
+    chunk.forEach((r, i) => {
+      const hi = highlightFirst && isFirst && i === 0;
+      html += `<tr${hi ? ' class="highlight"' : ''}><td>${r.stage}</td><td>${fmt(r.date)}</td></tr>`;
+    });
+    html += '</tbody></table>';
+  }
+  return html;
+}
+function setStatus(msg, cls) {
+  const el = document.getElementById('status');
+  el.textContent = msg; el.className = cls || '';
+}
+
+function generate() {
+  const patient = document.getElementById('patient-name').value.trim();
+  const wrap = document.getElementById('tables-wrap');
+  const output = document.getElementById('schedule-output');
+
+  if (mode === 'sync') {
+    const start = document.getElementById('sync-start').value;
+    const total = parseInt(document.getElementById('sync-total').value);
+    const days  = parseInt(document.getElementById('sync-days').value);
+    if (!start) { setStatus('装着開始日を入力してください。', 'err'); return; }
+
+    const rows = buildRows(1, start, total, days);
+    document.getElementById('out-title').textContent =
+      (patient ? patient + ' 様　' : '') + 'インビザライン 装着スケジュール';
+    document.getElementById('out-meta').textContent =
+      '最終アライナー: ' + total + '番';
+
+    wrap.className = 'tables-wrap single';
+    wrap.innerHTML = `<div><span class="jaw-label both">上顎・下顎（共通）</span>${makeTable(rows, false)}</div>`;
+
+  } else {
+    const upperCurrent = parseInt(document.getElementById('async-upper-current').value);
+    const upperDate    = document.getElementById('async-upper-date').value;
+    const lowerCurrent = parseInt(document.getElementById('async-lower-current').value);
+    const lowerDate    = document.getElementById('async-lower-date').value;
+    const total = parseInt(document.getElementById('async-total').value);
+    const days  = parseInt(document.getElementById('async-days').value);
+    if (!upperDate || !lowerDate) { setStatus('次の交換日を入力してください。', 'err'); return; }
+
+    const upperRows = buildRows(upperCurrent + 1, upperDate, total, days);
+    const lowerRows = buildRows(lowerCurrent + 1, lowerDate, total, days);
+
+    document.getElementById('out-title').textContent =
+      (patient ? patient + ' 様　' : '') + 'インビザライン 装着スケジュール';
+    document.getElementById('out-meta').textContent =
+      '最終アライナー: ' + total + '番';
+
+    wrap.className = 'tables-wrap';
+    wrap.innerHTML = `
+      <div><span class="jaw-label upper">上顎（現在 ${upperCurrent} 番）</span>${makeTable(upperRows, true)}</div>
+      <div><span class="jaw-label lower">下顎（現在 ${lowerCurrent} 番）</span>${makeTable(lowerRows, true)}</div>`;
+  }
+
+  output.style.display = 'block';
+  output.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  setStatus('✓ スケジュールを生成しました', 'ok');
+}
+</script>
+</body>
+</html>
